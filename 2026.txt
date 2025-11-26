@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>沖繩之旅 Okinawa Trip</title>
+    
+    <!-- PWA & Mobile Web App Settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="沖繩之旅">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#2563eb">
+    
+    <!-- App Icon (使用心形岩圖片作為圖示) -->
+    <link rel="apple-touch-icon" href="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Heart_Rock_in_Kouri_Island.jpg/1280px-Heart_Rock_in_Kouri_Island.jpg">
+    <link rel="icon" type="image/jpeg" href="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Heart_Rock_in_Kouri_Island.jpg/1280px-Heart_Rock_in_Kouri_Island.jpg">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- SortableJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            /* 防止 iOS 回彈效果，讓體驗更像 App */
+            overscroll-behavior-y: none;
+        }
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .glass-header {
+            background-color: transparent;
+            border-bottom: none;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            /* 針對 iPhone 瀏海屏的優化 */
+            padding-top: env(safe-area-inset-top);
+        }
+        .header-bg {
+            background-image: linear-gradient(to bottom, rgba(0,0,0,0.4), rgba(0,0,0,0.1)), url('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Heart_Rock_in_Kouri_Island.jpg/1280px-Heart_Rock_in_Kouri_Island.jpg');
+            background-size: cover;
+            background-position: center 60%;
+        }
+        
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .sortable-ghost {
+            opacity: 0.4;
+            background-color: #e5e7eb;
+        }
+        .sortable-drag {
+            cursor: grabbing;
+            opacity: 1;
+            background: white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            transform: scale(1.02);
+            z-index: 50;
+        }
+        .tag-spot { background-color: #dbeafe; color: #1e40af; }
+        .tag-food { background-color: #fee2e2; color: #991b1b; }
+        .tag-shop { background-color: #fef3c7; color: #92400e; }
+        .tag-transport { background-color: #f3f4f6; color: #374151; }
+        .tag-hotel { background-color: #d1fae5; color: #065f46; }
+        .tag-flex { background-color: #e5e7eb; color: #4b5563; }
+
+        .text-shadow { text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+        .text-shadow-sm { text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+
+        .toast-enter-active, .toast-leave-active { transition: all 0.3s ease; }
+        .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-20px); }
+        
+        .animate-slide-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+        /* 安裝提示的樣式 */
+        .install-prompt {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+<!-- 動態生成 Manifest (讓 Android 也能安裝) -->
+<script>
+    const manifest = {
+        "name": "沖繩之旅",
+        "short_name": "沖繩之旅",
+        "start_url": ".",
+        "display": "standalone",
+        "background_color": "#f3f4f6",
+        "theme_color": "#2563eb",
+        "icons": [{
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Heart_Rock_in_Kouri_Island.jpg/1280px-Heart_Rock_in_Kouri_Island.jpg",
+            "sizes": "192x192",
+            "type": "image/jpeg"
+        }]
+    };
+    const stringManifest = JSON.stringify(manifest);
+    const blob = new Blob([stringManifest], {type: 'application/json'});
+    const manifestURL = URL.createObjectURL(blob);
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestURL;
+    document.head.appendChild(link);
+</script>
+
+<div id="app" class="max-w-md mx-auto min-h-screen bg-gray-50 relative pb-32">
+
+    <!-- Toast 通知 -->
+    <transition name="toast">
+        <div v-if="toast.show" :class="['fixed top-14 left-1/2 transform -translate-x-1/2 z-[60] px-4 py-2 rounded-lg shadow-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap', toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-green-500 text-white']">
+            <i :class="['fa-solid', toast.type === 'error' ? 'fa-circle-exclamation' : 'fa-check']"></i>
+            {{ toast.message }}
+        </div>
+    </transition>
+
+    <!-- 頂部資訊列 -->
+    <header class="glass-header header-bg fixed top-0 w-full max-w-md z-40 px-4 py-3 flex flex-col transition-all duration-300 text-white">
+        <div class="flex justify-between items-center mb-1 pt-2">
+            <h1 class="text-xl font-bold text-shadow cursor-pointer select-none" @click="toggleMenu">沖繩之旅 🌴</h1>
+            <div class="flex items-center gap-2">
+                <!-- 選單按鈕 -->
+                <button @click="showInstallHelp = !showInstallHelp" class="text-white/80 hover:text-white transition-colors">
+                    <i class="fa-solid fa-download"></i>
+                </button>
+                <div class="text-sm font-mono font-medium text-shadow-sm">{{ currentTime }}</div>
+            </div>
+        </div>
+        <div class="flex justify-between items-end text-sm">
+            <div class="flex items-center gap-2 text-shadow-sm">
+                <i class="fa-solid fa-cloud-sun text-yellow-300 drop-shadow-md"></i>
+                <span class="font-medium">沖繩 {{ currentTemp }}°C</span>
+            </div>
+            <div class="font-bold text-emerald-300 bg-black/40 backdrop-blur-sm px-2 py-0.5 rounded text-shadow-sm border border-white/20">
+                總花費: NT${{ totalCost.toLocaleString() }}
+            </div>
+        </div>
+        <!-- 旅行小建議跑馬燈 -->
+        <div class="mt-2 bg-black/30 backdrop-blur-md text-white text-xs px-2 py-1 rounded flex items-center gap-2 overflow-hidden border border-white/30 shadow-sm">
+            <i class="fa-solid fa-circle-info shrink-0 text-yellow-300"></i>
+            <span class="truncate font-medium text-shadow-sm">{{ currentTip }}</span>
+        </div>
+        
+        <!-- 天數切換 Tab -->
+        <div class="flex overflow-x-auto no-scrollbar gap-2 mt-3 pb-1">
+            <button 
+                v-for="(day, index) in days" 
+                :key="index"
+                @click="scrollToDay(index)"
+                :class="['px-4 py-1.5 rounded-full text-sm whitespace-nowrap transition-colors border shadow-sm backdrop-blur-sm', 
+                          activeDay === index ? 'bg-blue-600/90 text-white border-transparent' : 'bg-white/80 text-gray-700 border-white/40 hover:bg-white']">
+                Day {{ index + 1 }}
+            </button>
+        </div>
+    </header>
+
+    <!-- 安裝教學 Modal (模擬 App 下載提示) -->
+    <div v-if="showInstallHelp" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" @click.self="showInstallHelp = false">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-in relative">
+            <button @click="showInstallHelp = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <div class="text-center mb-4">
+                <div class="w-16 h-16 bg-blue-100 rounded-2xl mx-auto mb-3 flex items-center justify-center overflow-hidden">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Heart_Rock_in_Kouri_Island.jpg/1280px-Heart_Rock_in_Kouri_Island.jpg" class="w-full h-full object-cover">
+                </div>
+                <h3 class="text-lg font-bold text-gray-800">安裝「沖繩之旅」App</h3>
+                <p class="text-sm text-gray-500 mt-1">將此行程表加入主畫面，體驗全螢幕操作！</p>
+            </div>
+            
+            <div class="space-y-4 text-sm text-gray-600 bg-gray-50 p-4 rounded-xl">
+                <div class="flex items-start gap-3">
+                    <div class="bg-white p-2 rounded shadow-sm shrink-0 text-blue-500"><i class="fa-brands fa-apple text-xl"></i></div>
+                    <div>
+                        <p class="font-bold text-gray-800">iOS (Safari)</p>
+                        <p>點擊下方 <i class="fa-solid fa-arrow-up-from-bracket mx-1"></i> 分享按鈕，選擇「加入主畫面」。</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-3">
+                    <div class="bg-white p-2 rounded shadow-sm shrink-0 text-green-500"><i class="fa-brands fa-android text-xl"></i></div>
+                    <div>
+                        <p class="font-bold text-gray-800">Android (Chrome)</p>
+                        <p>點擊右上角 <i class="fa-solid fa-ellipsis-vertical mx-1"></i> 選單，選擇「加到主畫面」或「安裝應用程式」。</p>
+                    </div>
+                </div>
+            </div>
+            
+            <button @click="showInstallHelp = false" class="w-full mt-5 bg-blue-600 text-white font-bold py-2.5 rounded-xl shadow-lg active:scale-95 transition-transform">
+                知道了
+            </button>
+        </div>
+    </div>
+
+    <!-- 佔位符 -->
+    <div class="h-44"></div>
+
+    <!-- 行程列表 -->
+    <main class="px-4 space-y-6">
+        <div v-for="(day, dayIndex) in days" :key="dayIndex" :id="'day-'+dayIndex" class="day-section scroll-mt-48">
+            <div class="flex items-center gap-2 mb-3 mt-4">
+                <span class="bg-gray-800 text-white text-xs font-bold px-2 py-1 rounded">Day {{ dayIndex + 1 }}</span>
+                <h2 class="text-gray-700 font-bold text-lg">{{ day.date }}</h2>
+            </div>
+
+            <div class="sortable-list space-y-3 min-h-[50px]" :data-day-index="dayIndex">
+                <div v-for="(item, itemIndex) in day.items" 
+                     :key="item.id" 
+                     class="bg-white rounded-xl p-4 card-shadow relative active:scale-[0.98] transition-transform select-none border border-transparent hover:border-blue-100"
+                     @click="openEditModal(dayIndex, itemIndex)">
+                    
+                    <div class="flex justify-between items-start">
+                        <div class="flex gap-3 w-full">
+                            <div class="flex flex-col items-center min-w-[3rem]">
+                                <span class="text-lg font-bold text-gray-800 leading-none">{{ item.time.split(':')[0] }}</span>
+                                <span class="text-xs text-gray-500">{{ item.time.split(':')[1] }}</span>
+                                <div class="h-full w-0.5 bg-gray-100 mt-2 rounded-full" v-if="itemIndex !== day.items.length - 1"></div>
+                            </div>
+                            
+                            <div class="flex-1 min-w-0">
+                                <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1 truncate">{{ item.title }}</h3>
+                                <div class="flex flex-wrap gap-2 mb-2">
+                                    <span :class="['text-[10px] px-2 py-0.5 rounded font-medium', getTagClass(item.type)]">
+                                        {{ item.type }}
+                                    </span>
+                                    <span v-if="item.cost > 0" class="text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-medium border border-emerald-100">
+                                        NT${{ item.cost.toLocaleString() }}
+                                    </span>
+                                </div>
+                                <p v-if="item.note" class="text-gray-500 text-sm line-clamp-2 mb-2">
+                                    <i class="fa-regular fa-note-sticky mr-1 text-gray-400"></i>{{ item.note }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="text-gray-300 pl-2 cursor-grab active:cursor-grabbing">
+                            <i class="fa-solid fa-grip-lines"></i>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 mt-1 pt-2 border-t border-gray-50" v-if="item.location">
+                        <button @click.stop="openMap(item.location || item.title)" class="text-blue-500 text-xs font-medium flex items-center gap-1 active:text-blue-700 bg-blue-50 px-2 py-1 rounded-full">
+                            <i class="fa-solid fa-map-location-dot"></i> 地圖導航
+                        </button>
+                    </div>
+                </div>
+                
+                <div v-if="day.items.length === 0" class="text-center py-6 text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
+                    <p class="text-sm">這天還沒有行程</p>
+                    <p class="text-xs mt-1">點擊 + 新增</p>
+                </div>
+            </div>
+            
+            <div class="text-right text-xs text-gray-400 mt-2 mr-1">
+                Day {{ dayIndex + 1 }} 小計: <span class="font-medium text-gray-600">NT${{ getDayTotal(day).toLocaleString() }}</span>
+            </div>
+        </div>
+        
+        <div class="text-center py-8">
+            <button @click="resetData" class="text-xs text-gray-400 underline decoration-dotted">重置所有行程資料</button>
+        </div>
+    </main>
+
+    <!-- FAB -->
+    <button @click="addNewItem" 
+            class="fixed bottom-6 right-6 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg shadow-blue-600/30 flex items-center justify-center text-2xl active:bg-blue-700 active:scale-90 transition-all z-40 hover:rotate-90 duration-300">
+        <i class="fa-solid fa-plus"></i>
+    </button>
+
+    <!-- Modal -->
+    <div v-if="showModal" class="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-sm" @click.self="closeModal">
+        <div class="bg-white w-full max-w-md h-[90vh] sm:h-auto sm:rounded-2xl rounded-t-2xl p-6 flex flex-col shadow-2xl transform transition-transform duration-300 animate-slide-up">
+            
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                    <i :class="['fa-solid', isEditing ? 'fa-pen-to-square' : 'fa-calendar-plus', 'text-blue-500']"></i>
+                    {{ isEditing ? '編輯行程' : '新增行程' }}
+                </h3>
+                <button @click="closeModal" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto space-y-5 pr-1 pb-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1.5">時間</label>
+                        <input type="time" v-model="editingItem.time" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1.5">花費 (台幣)</label>
+                        <input type="number" v-model.number="editingItem.cost" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" placeholder="0">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1.5">行程名稱 <span class="text-red-500">*</span></label>
+                    <input type="text" v-model="editingItem.title" 
+                           :class="['w-full bg-gray-50 border rounded-lg p-3 outline-none transition-all', errors.title ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500']" 
+                           placeholder="例如：國際通"
+                           @input="errors.title = false">
+                    <p v-if="errors.title" class="text-red-500 text-xs mt-1">請輸入行程名稱</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1.5">地點 (用於 Google Map)</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-location-dot absolute left-3.5 top-3.5 text-gray-400"></i>
+                        <input type="text" v-model="editingItem.location" class="w-full pl-10 bg-gray-50 border border-gray-200 rounded-lg p-3 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" placeholder="留空則使用名稱搜尋">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1.5">分類</label>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-for="type in types" :key="type" 
+                                @click="editingItem.type = type"
+                                :class="['px-3 py-1.5 rounded-lg text-sm border transition-all duration-200', 
+                                         editingItem.type === type ? 'bg-blue-600 text-white border-blue-600 shadow-sm scale-105' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50']">
+                            {{ type }}
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1.5">筆記</label>
+                    <textarea v-model="editingItem.note" rows="3" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" placeholder="備註、訂位代號等..."></textarea>
+                </div>
+                
+                <div v-if="isEditing" class="pt-4 mt-2 border-t border-gray-100">
+                    <div v-if="!confirmDeleteState">
+                        <button @click="confirmDeleteState = true" class="text-red-500 text-sm font-medium flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 w-full justify-center transition-colors">
+                            <i class="fa-regular fa-trash-can"></i> 刪除此行程
+                        </button>
+                    </div>
+                    <div v-else class="flex gap-2 items-center justify-between bg-red-50 p-3 rounded-lg animate-fade-in">
+                        <span class="text-xs text-red-600 font-bold">確定要刪除嗎？</span>
+                        <div class="flex gap-2">
+                            <button @click="confirmDeleteState = false" class="text-xs bg-white border border-gray-200 px-3 py-1.5 rounded shadow-sm text-gray-600">取消</button>
+                            <button @click="deleteItem" class="text-xs bg-red-500 text-white px-3 py-1.5 rounded shadow-sm font-bold">確認刪除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-2 border-t border-gray-50 bg-white">
+                <button @click="saveItem" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/30 active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
+                    <i class="fa-regular fa-floppy-disk"></i> 儲存變更
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            // 預設資料
+            const initialData = [
+                {
+                    date: '第一天 (抵達)',
+                    items: [
+                        { id: 101, time: '19:30', title: '抵達那霸機場 (OKA)', type: '交通', cost: 0, note: '領取行李', location: '那霸機場' },
+                        { id: 102, time: '20:30', title: '搭單軌電車或計程車', type: '交通', cost: 300, note: '前往住宿點', location: '' },
+                        { id: 103, time: '21:00', title: 'Check-in 若狹住宿', type: '住宿', cost: 0, note: '1-10-18 Wakasa', location: '1-10-18 Wakasa' },
+                        { id: 104, time: '21:45', title: '晚餐：國際通周邊', type: '吃飯', cost: 2000, note: '找家居酒屋或拉麵', location: '國際通' },
+                        { id: 105, time: '23:00', title: '唐吉軻德 (國際通店)', type: '逛街', cost: 5000, note: '買補給品', location: '唐吉軻德 國際通店' },
+                    ]
+                },
+                {
+                    date: '第二天 (水族館/美國村)',
+                    items: [
+                        { id: 201, time: '08:00', title: '住宿 Check-out', type: '住宿', cost: 0, note: '', location: '' },
+                        { id: 202, time: '08:30', title: '抵達租車行', type: '交通', cost: 15000, note: '檢查車況', location: '那霸 租車' },
+                        { id: 204, time: '09:30', title: 'DMM Kariyushi水族館', type: '景點', cost: 2400, note: '門票費', location: 'DMM Kariyushi水族館' },
+                        { id: 205, time: '13:30', title: '午餐：瀨長島 Umikaji Terrace', type: '吃飯', cost: 2000, note: '幸福鬆餅?', location: '瀨長島 Umikaji Terrace' },
+                        { id: 209, time: '20:00', title: '晚餐：美國村或周邊', type: '吃飯', cost: 3000, note: '', location: '美國村' },
+                    ]
+                },
+                {
+                    date: '第三天 (北部自駕)',
+                    items: [
+                        { id: 302, time: '10:00', title: '古宇利大橋', type: '景點', cost: 0, note: '古宇利藍', location: '古宇利大橋' },
+                        { id: 304, time: '14:30', title: '萬座毛', type: '景點', cost: 100, note: '象鼻岩', location: '萬座毛' },
+                        { id: 305, time: '16:00', title: '永旺夢樂城 Rycom', type: '逛街', cost: 10000, note: '大採購', location: '永旺夢樂城 Okinawa Rycom' },
+                    ]
+                },
+                {
+                    date: '第四天 (南部/逛街)',
+                    items: [
+                        { id: 401, time: '09:30', title: '玉泉洞 (沖繩世界)', type: '景點', cost: 2000, note: '鐘乳石洞', location: '沖繩世界 文化王國・玉泉洞' },
+                        { id: 403, time: '14:30', title: 'PARCO CITY 逛街', type: '逛街', cost: 5000, note: 'Placo', location: 'SAN-A PARCO CITY' },
+                        { id: 405, time: '20:00', title: '晚餐：國際通周邊', type: '吃飯', cost: 3000, note: '最後一晚', location: '國際通' },
+                    ]
+                },
+                {
+                    date: '第五天 (那霸/回程)',
+                    items: [
+                        { id: 502, time: '10:00', title: '第一牧志市場', type: '景點', cost: 0, note: '海鮮', location: '第一牧志公設市場' },
+                        { id: 504, time: '14:00', title: '波上宮', type: '景點', cost: 0, note: '懸崖上的神社', location: '波上宮' },
+                        { id: 507, time: '20:00', title: '沖繩起飛 ✈️', type: '交通', cost: 0, note: '回家囉', location: '' },
+                    ]
+                }
+            ];
+
+            const days = ref(initialData);
+            const currentTime = ref('');
+            const currentTemp = ref(26);
+            const showModal = ref(false);
+            const activeDay = ref(0);
+            const types = ['景點', '吃飯', '逛街', '交通', '住宿', '彈性'];
+            const showInstallHelp = ref(false);
+            
+            // 編輯器狀態
+            const editingItem = ref({});
+            const currentEditDayIndex = ref(-1);
+            const currentEditItemIndex = ref(-1);
+            const isEditing = ref(false);
+            const errors = ref({ title: false });
+            const confirmDeleteState = ref(false);
+
+            // Toast 狀態
+            const toast = ref({ show: false, message: '', type: 'success' });
+
+            const tips = [
+                "開車請注意：沖繩是右駕，轉彎時『左小圈、右大圈』。",
+                "防曬很重要！沖繩紫外線是台灣的好幾倍。",
+                "想省錢？便利商店的飯糰和炸雞是宵夜好夥伴。",
+                "還車前記得要到附近的加油站加滿油喔！",
+                "國際通週日中午有步行者天國，車輛禁止進入。"
+            ];
+            const currentTip = ref(tips[0]);
+
+            onMounted(() => {
+                const savedData = localStorage.getItem('okinawa_trip_data');
+                if (savedData) {
+                    try {
+                        days.value = JSON.parse(savedData);
+                    } catch(e) {
+                        console.error('Data load error', e);
+                    }
+                }
+
+                updateTime();
+                setInterval(updateTime, 1000);
+
+                setInterval(() => {
+                    const idx = Math.floor(Math.random() * tips.length);
+                    currentTip.value = tips[idx];
+                }, 8000);
+
+                initSortable();
+
+                // 檢查是否是已安裝模式，是的話就不顯示安裝提示
+                if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+                    // 已是 App 模式
+                } else {
+                    // 網頁模式，可以稍後自動提示或等待用戶點擊下載
+                }
+            });
+
+            watch(days, (newVal) => {
+                localStorage.setItem('okinawa_trip_data', JSON.stringify(newVal));
+            }, { deep: true });
+
+            const updateTime = () => {
+                const now = new Date();
+                currentTime.value = now.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+            };
+
+            const showToast = (msg, type = 'success') => {
+                toast.value = { show: true, message: msg, type };
+                setTimeout(() => {
+                    toast.value.show = false;
+                }, 2000);
+            };
+
+            const toggleMenu = () => {
+                // 簡單功能：點擊標題也可以重置或顯示選單，目前先保留重置
+            };
+
+            const resetData = () => {
+                if (window.confirm && confirm("確定要重置所有行程嗎？這將會清除您目前的更改。")) {
+                    days.value = JSON.parse(JSON.stringify(initialData));
+                    showToast('行程已重置');
+                    localStorage.removeItem('okinawa_trip_data');
+                    setTimeout(initSortable, 100);
+                }
+            };
+
+            const totalCost = computed(() => {
+                let sum = 0;
+                days.value.forEach(day => {
+                    day.items.forEach(item => {
+                        sum += (item.cost || 0);
+                    });
+                });
+                return sum;
+            });
+
+            const getTagClass = (type) => {
+                switch(type) {
+                    case '景點': return 'tag-spot';
+                    case '吃飯': return 'tag-food';
+                    case '逛街': return 'tag-shop';
+                    case '交通': return 'tag-transport';
+                    case '住宿': return 'tag-hotel';
+                    default: return 'tag-flex';
+                }
+            };
+
+            const getDayTotal = (day) => {
+                return day.items.reduce((acc, cur) => acc + (cur.cost || 0), 0);
+            };
+
+            const openEditModal = (dayIdx, itemIdx) => {
+                isEditing.value = true;
+                currentEditDayIndex.value = dayIdx;
+                currentEditItemIndex.value = itemIdx;
+                errors.value.title = false;
+                confirmDeleteState.value = false;
+                editingItem.value = JSON.parse(JSON.stringify(days.value[dayIdx].items[itemIdx]));
+                showModal.value = true;
+            };
+
+            const addNewItem = () => {
+                isEditing.value = false;
+                errors.value.title = false;
+                currentEditDayIndex.value = activeDay.value; 
+                editingItem.value = {
+                    id: Date.now(),
+                    time: '12:00',
+                    title: '',
+                    type: '彈性',
+                    cost: 0,
+                    note: '',
+                    location: ''
+                };
+                showModal.value = true;
+            };
+
+            const saveItem = () => {
+                if (!editingItem.value.title) {
+                    errors.value.title = true;
+                    return;
+                }
+
+                if (isEditing.value) {
+                    days.value[currentEditDayIndex.value].items[currentEditItemIndex.value] = {...editingItem.value};
+                    showToast('修改已儲存');
+                } else {
+                    days.value[currentEditDayIndex.value].items.push({...editingItem.value});
+                    days.value[currentEditDayIndex.value].items.sort((a, b) => a.time.localeCompare(b.time));
+                    showToast('行程已新增');
+                }
+                closeModal();
+            };
+
+            const deleteItem = () => {
+                days.value[currentEditDayIndex.value].items.splice(currentEditItemIndex.value, 1);
+                showToast('行程已刪除', 'error');
+                closeModal();
+            };
+
+            const closeModal = () => {
+                showModal.value = false;
+                editingItem.value = {};
+                confirmDeleteState.value = false;
+            };
+
+            const openMap = (location) => {
+                const query = encodeURIComponent(location + " 沖繩");
+                window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, '_blank');
+            };
+
+            const scrollToDay = (index) => {
+                activeDay.value = index;
+                const element = document.getElementById('day-' + index);
+                if (element) {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            };
+
+            const initSortable = () => {
+                nextTick(() => {
+                    const containers = document.querySelectorAll('.sortable-list');
+                    containers.forEach(container => {
+                        const dayIdx = container.getAttribute('data-day-index');
+                        if(container._sortable) container._sortable.destroy();
+                        const sortable = new Sortable(container, {
+                            group: 'shared',
+                            animation: 200,
+                            delay: 150,
+                            delayOnTouchOnly: true,
+                            touchStartThreshold: 5,
+                            ghostClass: 'sortable-ghost',
+                            dragClass: 'sortable-drag',
+                            onEnd: (evt) => {
+                                const itemEl = evt.item;
+                                const newIndex = evt.newIndex;
+                                const oldIndex = evt.oldIndex;
+                                const toDayIdx = evt.to.getAttribute('data-day-index');
+                                const fromDayIdx = evt.from.getAttribute('data-day-index');
+                                if (toDayIdx === fromDayIdx && newIndex === oldIndex) return;
+                                const movedItem = days.value[fromDayIdx].items.splice(oldIndex, 1)[0];
+                                days.value[toDayIdx].items.splice(newIndex, 0, movedItem);
+                                localStorage.setItem('okinawa_trip_data', JSON.stringify(days.value));
+                            }
+                        });
+                        container._sortable = sortable;
+                    });
+
+                    if (!window._observerIsSet) {
+                        const observer = new IntersectionObserver((entries) => {
+                            entries.forEach(entry => {
+                                if (entry.isIntersecting) {
+                                    const id = entry.target.id;
+                                    activeDay.value = parseInt(id.split('-')[1]);
+                                }
+                            });
+                        }, { threshold: 0.3, rootMargin: "-10% 0px -60% 0px" });
+
+                        document.querySelectorAll('.day-section').forEach(section => {
+                            observer.observe(section);
+                        });
+                        window._observerIsSet = true;
+                    }
+                });
+            };
+
+            return {
+                days, currentTime, currentTemp, showModal, activeDay,
+                editingItem, types, isEditing, currentTip, totalCost, errors, confirmDeleteState, toast, showInstallHelp,
+                getTagClass, getDayTotal,
+                openEditModal, addNewItem, saveItem, deleteItem, closeModal, resetData, toggleMenu,
+                openMap, scrollToDay
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
